@@ -6,32 +6,120 @@ VALID_MODIFIERS = {"", "'", "2"}
 
 def get_solved_cube():
     """Problem 1a: Return a fresh mutable copy of SOLVED_STATE."""
-    pass
+     return list(SOLVED_STATE)
 
 
 def is_solved(state):
     """Problem 1b: Return True if all 6 faces are uniform and centers are distinct."""
-    pass
+    
+    if len(state) != 54:
+        return False
+
+    for i in range(0, 54, 9):
+        face = state[i:i + 9]
+
+        if len(set(face)) != 1:
+            return False
+
+    centers = [state[i] for i in [4, 13, 22, 31, 40, 49]]
+
+    return len(set(centers)) == 6
 
 
 def parse_scramble(alg):
     """Problem 2: Split and validate a Singmaster string into move tokens."""
-    pass
+     if not isinstance(alg, str):
+        raise ValueError("Algorithm must be a string")
+
+    tokens = alg.split()
+
+    for move in tokens:
+
+        if len(move) not in (1, 2):
+            raise ValueError(f"Invalid move: {move}")
+
+        face = move[0]
+        modifier = move[1:]
+
+        if face not in BASE_MOVES:
+            raise ValueError(f"Invalid face: {face}")
+
+        if modifier not in VALID_MODIFIERS:
+            raise ValueError(f"Invalid modifier: {modifier}")
+
+    return tokens
+
 
 
 def apply_move(state, move):
     """Problem 3: Return a new 54-sticker list after applying one Singmaster move."""
-    pass
+    
+    tokens = parse_scramble(move)
+
+    if len(tokens) != 1:
+        raise ValueError("Exactly one move is required")
+
+    move = tokens[0]
+
+    face = move[0]
+    perm = BASE_MOVES[face]
+
+    modifier = move[1:]
+
+    if modifier == "":
+        reps = 1
+    elif modifier == "2":
+        reps = 2
+    else:
+        reps = 3
+
+    new_state = list(state)
+
+    for _ in range(reps):
+        new_state = [new_state[i] for i in perm]
+
+    return new_state
 
 
 def apply_algorithm(state, alg):
     """Problem 4: Apply a full algorithm string to `state` and return the new state."""
-    pass
+      
+    moves = parse_scramble(alg)
+
+    new_state = list(state)
+
+    for move in moves:
+        new_state = apply_move(new_state, move)
+
+    return new_state
 
 
 def generate_scramble(length=20):
     """Problem 5: Generate a valid random WCA-style scramble string of `length` moves."""
-    pass
+     if not isinstance(length, int) or isinstance(length, bool) or length < 0:
+        raise ValueError("Length must be a non-negative integer")
+
+    faces = list(BASE_MOVES.keys())
+    modifiers = list(VALID_MODIFIERS)
+
+    moves = []
+
+    while len(moves) < length:
+
+        face = random.choice(faces)
+
+        if moves and face == moves[-1][0]:
+            continue
+
+ 
+        modifier = random.choice(modifiers)
+        
+        move = face + modifier
+        
+        moves.append(move)
+
+    
+    return " ".join(moves)
 
 
 if __name__ == "__main__":
