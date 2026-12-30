@@ -45,8 +45,30 @@ def stickers_to_cubie(state):
       - Edges (0..11): Read (state[f0], state[f1]) for each slot in EDGE_FACELETS.
         Match against EDGE_COLORS: ori=0 if (c0, c1) == (t0, t1), ori=1 if swapped.
     """
-    # TODO: Implement stickers_to_cubie
-    raise NotImplementedError("Implement Problem 1: stickers_to_cubie")
+    if len(state) != 54:
+        raise ValueError("A cube state must contain exactly 54 stickers")
+    cp, co, ep, eo = [], [], [], []
+    for facelets in CORNER_FACELETS:
+        cols = tuple(state[i] for i in facelets)
+        ori = next((i for i, c in enumerate(cols) if c in ("U", "D")), None)
+        if ori is None:
+            raise ValueError(f"Invalid corner stickers: {cols}")
+        piece = (cols[ori], cols[(ori + 1) % 3], cols[(ori + 2) % 3])
+        try:
+            idx = CORNER_COLORS.index(piece)
+        except ValueError as exc:
+            raise ValueError(f"Unknown corner configuration: {cols}") from exc
+        cp.append(idx)
+        co.append(ori % 3)
+    for facelets in EDGE_FACELETS:
+        cols = tuple(state[i] for i in facelets)
+        if cols in EDGE_COLORS:
+            ep.append(EDGE_COLORS.index(cols)); eo.append(0)
+        elif cols[::-1] in EDGE_COLORS:
+            ep.append(EDGE_COLORS.index(cols[::-1])); eo.append(1)
+        else:
+            raise ValueError(f"Unknown edge configuration: {cols}")
+    return cp, co, ep, eo
 
 
 # =============================================================================
@@ -54,26 +76,46 @@ def stickers_to_cubie(state):
 # =============================================================================
 def encode_co(co):
     """Problem 2a: Encode 8-element corner orientation list -> integer in 0..2186 (base 3)."""
-    # TODO: Encode first 7 elements of co in base 3
-    raise NotImplementedError("Implement Problem 2a: encode_co")
+    coord = 0
+    for value in co[:7]:
+        coord = 3 * coord + int(value)
+    return coord
 
 
 def decode_co(coord):
     """Problem 2a: Decode integer in 0..2186 -> 8-element corner orientation list (with mod-3 parity)."""
-    # TODO: Recover co[6..0] via % 3 and // 3, then set co[7] = (-total) % 3
-    raise NotImplementedError("Implement Problem 2a: decode_co")
+    if not 0 <= coord < 2187:
+        raise ValueError("corner orientation coordinate must be in 0..2186")
+    co = [0] * 8
+    total = 0
+    for i in range(6, -1, -1):
+        co[i] = coord % 3
+        coord //= 3
+        total += co[i]
+    co[7] = (-total) % 3
+    return co
 
 
 def encode_eo(eo):
     """Problem 2b: Encode 12-element edge orientation list -> integer in 0..2047 (base 2)."""
-    # TODO: Encode first 11 elements of eo in base 2
-    raise NotImplementedError("Implement Problem 2b: encode_eo")
+    coord = 0
+    for value in eo[:11]:
+        coord = 2 * coord + int(value)
+    return coord
 
 
 def decode_eo(coord):
     """Problem 2b: Decode integer in 0..2047 -> 12-element edge orientation list (with mod-2 parity)."""
-    # TODO: Recover eo[10..0] via % 2 and // 2, then set eo[11] = total % 2
-    raise NotImplementedError("Implement Problem 2b: decode_eo")
+    if not 0 <= coord < 2048:
+        raise ValueError("edge orientation coordinate must be in 0..2047")
+    eo = [0] * 12
+    total = 0
+    for i in range(10, -1, -1):
+        eo[i] = coord % 2
+        coord //= 2
+        total += eo[i]
+    eo[11] = total % 2
+    return eo
 
 
 def encode_ud_slice(ep):
@@ -82,8 +124,17 @@ def encode_ud_slice(ep):
     Slice edges are pieces 8, 9, 10, 11 (FR, FL, BL, BR).
     Solved positions {8, 9, 10, 11} must map to 0.
     """
-    # TODO: Scan i from 11 down to 0 using math.comb(i, rem - 1)
-    raise NotImplementedError("Implement Problem 2c: encode_ud_slice")
+    rank = 0
+    rem = 4
+    for i in range(11, -1, -1):
+        if ep[i] >= 8:
+            rank += math.comb(i, rem)
+            rem -= 1
+            if rem == 0:
+                break
+    if rem != 0:
+        raise ValueError("ep must contain exactly four slice edges (values >= 8)")
+    return 494 - rank
 
 
 def decode_ud_slice(coord):
@@ -91,8 +142,22 @@ def decode_ud_slice(coord):
     Problem 2c: Decode UD-slice coordinate in 0..494 -> dummy 12-element ep list
     where the 4 slice slots contain values >= 8 (e.g., 8, 9, 10, 11) and others contain 0.
     """
-    # TODO: Inverse combinatorial unranking using math.comb(i, rem - 1)
-    raise NotImplementedError("Implement Problem 2c: decode_ud_slice")
+    if not 0 <= coord < 495:
+        raise ValueError("UD-slice coordinate must be in 0..494")
+    rank = 494 - coord
+    positions = []
+    rem = 4
+    for i in range(11, -1, -1):
+        if rem and math.comb(i, rem) <= rank:
+            positions.append(i)
+            rank -= math.comb(i, rem)
+            rem -= 1
+    if rem:
+        raise ValueError("Could not decode UD-slice coordinate")
+    ep = [0] * 12
+    for pos, piece in zip(sorted(positions), range(8, 12)):
+        ep[pos] = piece
+    return ep
 
 
 # =============================================================================
@@ -118,20 +183,20 @@ def apply_slice_move(ep, m):
 
 def build_co_move():
     """Problem 3a: Return a 2187 x 18 move table for corner orientation."""
-    # TODO: Decode c -> apply_co_move(co, m) -> encode_co(nxt)
-    raise NotImplementedError("Implement Problem 3a: build_co_move")
+    return [[encode_co(apply_co_move(decode_co(c), m)) for m in range(18)]
+            for c in range(2187)]
 
 
 def build_eo_move():
     """Problem 3b: Return a 2048 x 18 move table for edge orientation."""
-    # TODO: Decode c -> apply_eo_move(eo, m) -> encode_eo(nxt)
-    raise NotImplementedError("Implement Problem 3b: build_eo_move")
+    return [[encode_eo(apply_eo_move(decode_eo(c), m)) for m in range(18)]
+            for c in range(2048)]
 
 
 def build_slice_move():
     """Problem 3c: Return a 495 x 18 move table for UD-slice."""
-    # TODO: Decode c -> apply_slice_move(ep, m) -> encode_ud_slice(nxt)
-    raise NotImplementedError("Implement Problem 3c: build_slice_move")
+    return [[encode_ud_slice(apply_slice_move(decode_ud_slice(c), m))
+             for m in range(18)] for c in range(495)]
 
 
 # =============================================================================
@@ -143,8 +208,18 @@ def build_pruning_table(move_table):
     Returns list `dist` of length len(move_table) where dist[c] is the exact
     minimum number of moves needed to bring coordinate c to 0.
     """
-    # TODO: Initialize dist = [-1] * n, dist[0] = 0, queue = deque([0]), run BFS
-    raise NotImplementedError("Implement Problem 4: build_pruning_table")
+    n = len(move_table)
+    dist = [-1] * n
+    dist[0] = 0
+    queue = deque([0])
+    while queue:
+        coord = queue.popleft()
+        next_dist = dist[coord] + 1
+        for nxt in move_table[coord]:
+            if dist[nxt] == -1:
+                dist[nxt] = next_dist
+                queue.append(nxt)
+    return dist
 
 
 def build_all_tables():
@@ -167,8 +242,8 @@ def build_all_tables():
 # =============================================================================
 def heuristic(co, eo, sl, tables):
     """Problem 5a: Return admissible lower bound max(prune_co[co], prune_eo[eo], prune_slice[sl])."""
-    # TODO: Return max of the three 1D pruning table lookups
-    raise NotImplementedError("Implement Problem 5a: heuristic")
+    return max(tables["prune_co"][co], tables["prune_eo"][eo],
+               tables["prune_slice"][sl])
 
 
 def search_phase1(co, eo, sl, g, bound, path, last_face, tables):
@@ -179,8 +254,25 @@ def search_phase1(co, eo, sl, g, bound, path, last_face, tables):
       - Loop m in range(18), skip same face and CANONICAL_SKIP pairs,
         transition via O(1) move tables, and backtrack with path.append / path.pop.
     """
-    # TODO: Implement search_phase1
-    raise NotImplementedError("Implement Problem 5b: search_phase1")
+    h = heuristic(co, eo, sl, tables)
+    if g + h > bound:
+        return None
+    if co == 0 and eo == 0 and sl == 0:
+        return list(path)
+    for m in range(18):
+        face = MOVE_FACES[m]
+        if face == last_face or (last_face is not None and (last_face, face) in CANONICAL_SKIP):
+            continue
+        nxt_co = tables["co_move"][co][m]
+        nxt_eo = tables["eo_move"][eo][m]
+        nxt_sl = tables["slice_move"][sl][m]
+        path.append(MOVE_NAMES[m])
+        result = search_phase1(nxt_co, nxt_eo, nxt_sl, g + 1, bound,
+                               path, face, tables)
+        if result is not None:
+            return result
+        path.pop()
+    return None
 
 
 def solve_phase1(state, tables, max_depth=12):
@@ -190,8 +282,14 @@ def solve_phase1(state, tables, max_depth=12):
       - Start bound = heuristic(c0, e0, s0, tables) and increment up to max_depth.
       - Return the move list (list of Singmaster strings) or None if unsolved.
     """
-    # TODO: Implement solve_phase1
-    raise NotImplementedError("Implement Problem 5c: solve_phase1")
+    _, co, ep, eo = stickers_to_cubie(state)
+    c0, e0, s0 = encode_co(co), encode_eo(eo), encode_ud_slice(ep)
+    start_bound = heuristic(c0, e0, s0, tables)
+    for bound in range(start_bound, max_depth + 1):
+        result = search_phase1(c0, e0, s0, 0, bound, [], None, tables)
+        if result is not None:
+            return result
+    return None
 
 
 # =============================================================================
